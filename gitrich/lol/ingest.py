@@ -27,6 +27,12 @@ def load(path: Path, source: SourceFile | None = None) -> None:
              path.name, stats.games, stats.series, stats.skipped_games)
 
 
+def is_blank(path: Path) -> bool:
+    """Nothing but whitespace. Judged from the start of the file, so a real file isn't read twice."""
+    with path.open("rb") as f:
+        return not f.read(4096).strip()
+
+
 def changed(files: list[SourceFile]) -> list[SourceFile]:
     with connect() as conn:
         loaded = dict(conn.execute("SELECT name, modified_at FROM lol.source_files").fetchall())
@@ -69,7 +75,12 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         for file in todo:
             path = drive.download(file, Path(tmp))
-            load(path, file)
+            if is_blank(path):
+                # Oracle's Elixir puts up next season's file before its first game, holding only a line break.
+                # It isn't recorded as loaded, so it's loaded once games are added.
+                log.info("%s has no data yet, skipped", file.name[:4])
+            else:
+                load(path, file)
             path.unlink()
 
 
