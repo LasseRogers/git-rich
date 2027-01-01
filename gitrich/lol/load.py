@@ -247,6 +247,9 @@ def _replace_stats(
 
 
 def _upsert_series(conn: psycopg.Connection, games: pd.DataFrame) -> int:
+    # A season's file starts as just its header; an empty frame loses its dtypes and breaks the arithmetic below.
+    if games.empty:
+        return 0
     g = games.copy()
     g["team1_id"] = g[["blue_team_id", "red_team_id"]].min(axis=1)
     g["team2_id"] = g[["blue_team_id", "red_team_id"]].max(axis=1)
